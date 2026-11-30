@@ -13,8 +13,8 @@ FROM alpine:3.20
 
 WORKDIR /app
 
-# Create non-root user while still root (mirrors go-app structure)
-RUN addgroup -g 1000 appgroup && \
+RUN apk add --no-cache ca-certificates && \
+    addgroup -g 1000 appgroup && \
     adduser -u 1000 -G appgroup -s /bin/sh -D appuser
 
 COPY --from=builder /app/cpp-app /app/cpp-app
