@@ -1,33 +1,28 @@
-# --- Stage 1: Build Go Binary ---
-FROM golang:1.22-alpine AS builder
+# --- Stage 1: Build Static C++ Binary ---
+FROM alpine:3.20 AS builder
 
 WORKDIR /app
 
-# Cache Go modules first
-COPY go.mod go.sum ./
-RUN go mod download
+RUN apk add --no-cache g++
 
-# Copy source code and build binary
-COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /app/go-app .
+COPY main.cpp .
+RUN g++ -std=c++17 -O2 -Wall -Wextra -static -s main.cpp -o /app/cpp-app
 
 # --- Stage 2: Minimal Non-Root Runtime ---
 FROM alpine:3.20
 
 WORKDIR /app
 
-# Install ca-certificates and create non-root user while still root
-RUN apk add --no-cache ca-certificates && \
-    addgroup -g 1000 appgroup && \
+# Create non-root user while still root (mirrors go-app structure)
+RUN addgroup -g 1000 appgroup && \
     adduser -u 1000 -G appgroup -s /bin/sh -D appuser
 
-COPY --from=builder /app/go-app /app/go-app
+COPY --from=builder /app/cpp-app /app/cpp-app
 
 RUN chown -R appuser:appgroup /app
 
-# Switch to non-root user before starting the service
 USER appuser
 
 EXPOSE 8080
 
-CMD ["/app/go-app"]
+CMD ["/app/cpp-app"]
